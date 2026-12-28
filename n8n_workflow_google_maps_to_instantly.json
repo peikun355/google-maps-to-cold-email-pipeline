@@ -1,0 +1,118 @@
+{
+  "name": "Google Maps Domains -> MX-Verified Emails + AI Icebreakers (Apify -> Instantly)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "trigger-manual",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "websites_json",
+              "value": "[\"linear.app\",\"cal.com\",\"brooklinen.com\",\"allbirds.com\"]"
+            },
+            {
+              "name": "icp",
+              "value": "B2B SaaS or DTC ecommerce brands scaling outbound sales and marketing automation"
+            }
+          ]
+        }
+      },
+      "id": "set-domains",
+      "name": "Set Input Domains & ICP",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/beloved_treeline~website-contact-tech-ai-lead-enricher/run-sync-get-dataset-items?token={{ $env.APIFY_TOKEN }}&memory=512",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"websites\": {{ $json.websites_json }},\n  \"maxPagesPerSite\": 5,\n  \"verifyMx\": true,\n  \"detectTechnologies\": true,\n  \"enableAiEnrichment\": true,\n  \"skipAiWhenNoContact\": true,\n  \"idealCustomerProfile\": \"{{ $json.icp }}\",\n  \"onlyChargeWhenContactFound\": true\n}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "apify-enrich",
+      "name": "Enrich via Apify Lead Enricher ($1/1K)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.mxValid }}",
+              "value2": true
+            }
+          ],
+          "string": [
+            {
+              "value1": "={{ $json.bestOutreachEmail }}",
+              "operation": "isNotEmpty"
+            }
+          ],
+          "number": [
+            {
+              "value1": "={{ $json.icpFitScore || 0 }}",
+              "operation": "largerEqual",
+              "value2": 65
+            }
+          ]
+        }
+      },
+      "id": "filter-clean",
+      "name": "Keep MX-Valid & ICP >= 65",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [960, 300]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            { "name": "email", "value": "={{ $json.bestOutreachEmail }}" },
+            { "name": "company_name", "value": "={{ $json.companyName }}" },
+            { "name": "email_provider", "value": "={{ $json.emailProvider }}" },
+            { "name": "phone", "value": "={{ $json.bestPhone }}" },
+            { "name": "linkedin", "value": "={{ $json.linkedinUrl }}" },
+            { "name": "tech_stack", "value": "={{ ($json.techStack || []).join(', ') }}" },
+            { "name": "icebreaker", "value": "={{ $json.coldEmailOpener }}" }
+          ]
+        }
+      },
+      "id": "format-instantly",
+      "name": "Format for Instantly / Smartlead / Sheets",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [1220, 240]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [[{ "node": "Set Input Domains & ICP", "type": "main", "index": 0 }]]
+    },
+    "Set Input Domains & ICP": {
+      "main": [[{ "node": "Enrich via Apify Lead Enricher ($1/1K)", "type": "main", "index": 0 }]]
+    },
+    "Enrich via Apify Lead Enricher ($1/1K)": {
+      "main": [[{ "node": "Keep MX-Valid & ICP >= 65", "type": "main", "index": 0 }]]
+    },
+    "Keep MX-Valid & ICP >= 65": {
+      "main": [[{ "node": "Format for Instantly / Smartlead / Sheets", "type": "main", "index": 0 }], []]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
